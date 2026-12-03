@@ -181,7 +181,6 @@ if [ "$FORCE_DEPS" = "1" ] || { [ -n "$OLD_HEAD" ] && git diff --name-only "$OLD
     echo "📦 Aktualisiere externe Python-Pakete (ohne Baukasten-Kits)..."
     docker compose $ENV_ARG exec -u 0 web sh -c 'grep -Ev "(django-design-studio|-django-kit)" requirements.txt > /tmp/req_ext.txt || true; [ -s /tmp/req_ext.txt ] && pip install -q --no-cache-dir --root-user-action=ignore -r /tmp/req_ext.txt || true'
 fi
-docker compose $ENV_ARG exec -u 0 web sh -c 'python -c "import PIL" 2>/dev/null || pip install -q --no-cache-dir --root-user-action=ignore --target /opt/ds-pkg "Pillow>=10.0"' || true
 
 # 6. Sync Baukasten kits persistently into /opt/ds-pkg (only changed commits!)
 if [ "$NO_KITS" = "0" ]; then
