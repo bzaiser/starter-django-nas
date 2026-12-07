@@ -28,21 +28,27 @@
 {% endblock %}
 
 {% block kpi_cards %}
+    {% url 'domain_kit:persons' as kpi_persons_url %}
+    {% url 'cal_kit:calendar' as kpi_cal_url %}
+    {% url 'list_kit:collection_list' as kpi_lists_url %}
+    {% url 'site_kit:manage' as kpi_site_url %}
+    {% url 'ops_kit:dashboard' as kpi_ops_url %}
+    {% url 'design_studio:studio' as kpi_studio_url %}
     {% if has_domain %}
-    {% include "design_studio/components/kpi_card.html" with title="Personen" value=persons_count icon="bi-people" size="sm" state=1 %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="dash.persons" title="Personen" value=persons_count icon="bi-people" size="sm" state=1 target_url=kpi_persons_url %}
     {% endif %}
     {% if has_cal %}
-    {% include "design_studio/components/kpi_card.html" with title="Kommende Termine" value=upcoming_events_count icon="bi-calendar-event" size="sm" state=2 %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="dash.events" title="Kommende Termine" value=upcoming_events_count icon="bi-calendar-event" size="sm" state=2 target_url=kpi_cal_url %}
     {% endif %}
     {% if has_list %}
-    {% include "design_studio/components/kpi_card.html" with title="Offene Eingänge" value=open_inbox_count icon="bi-inbox" size="sm" state=3 %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="dash.inbox" title="Offene Eingänge" value=open_inbox_count icon="bi-inbox" size="sm" state=3 target_url=kpi_lists_url %}
     {% endif %}
     {% if has_site %}
-    {% include "design_studio/components/kpi_card.html" with title="Seiten online" value=published_pages_count icon="bi-globe2" size="sm" state=4 %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="dash.pages" title="Seiten online" value=published_pages_count icon="bi-globe2" size="sm" state=4 target_url=kpi_site_url %}
     {% endif %}
     {% if not has_domain and not has_cal and not has_list and not has_site %}
-    {% include "design_studio/components/kpi_card.html" with title="Status" value="Online" icon="bi-hdd-check" size="sm" state=2 %}
-    {% include "design_studio/components/kpi_card.html" with title="Baukasten" value="Bereit" icon="bi-boxes" size="sm" state=1 %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="dash.status" title="Status" value="Online" icon="bi-hdd-check" size="sm" state=2 target_url=kpi_ops_url %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="dash.studio" title="Baukasten" value="Bereit" icon="bi-boxes" size="sm" state=1 target_url=kpi_studio_url %}
     {% endif %}
 {% endblock %}
 
