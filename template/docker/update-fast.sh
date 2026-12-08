@@ -110,6 +110,7 @@ fi
 # 3. Ensure persistent /opt/ds-pkg volume is writable & bootstrapped BEFORE starting web
 # (Prevents restart-loops when attaching a fresh empty ds_pkg volume to an older image!)
 STATE=$(get_web_state)
+ALREADY_SYNCED=0
 if [ "$NO_KITS" = "0" ]; then
     NEED_BOOT=0
     if [ "$STATE" != "running" ]; then
@@ -170,6 +171,15 @@ sys.exit(0 if sdata else 1)
             done
             chmod -R a+rwX /opt/ds-pkg /app/staticfiles 2>/dev/null || true
         '
+        echo "🧩 Synchronisiere Baukasten-Kits vor Container-Start nach /opt/ds-pkg..."
+        SYNC_FLAG=""
+        [ "$FORCE_KITS" = "1" ] && SYNC_FLAG="--force"
+        if docker compose $ENV_ARG run --rm --no-deps -u 0 --entrypoint "" web sh -c "python -u manage.py ops_sync_kits $SYNC_FLAG && chmod -R a+rwX /opt/ds-pkg"; then
+            ALREADY_SYNCED=1
+        else
+            echo "❌ Vorab-Kit-Sync fehlgeschlagen (siehe Ausgabe oben)."
+            exit 1
+        fi
     fi
 fi
 
@@ -179,6 +189,7 @@ if [ "$STATE" = "restarting" ]; then
 else
     docker compose $ENV_ARG up -d --no-build
 fi
+sleep 2
 for i in 1 2 3 4 5 6 7 8 9 10; do
     STATE=$(get_web_state)
     [ "$STATE" = "running" ] && break
@@ -204,11 +215,16 @@ WEB_GID=$(docker compose $ENV_ARG exec web id -g 2>/dev/null | tr -d '\r\n' || e
 docker compose $ENV_ARG exec -u 0 web sh -c "mkdir -p /app/staticfiles /opt/ds-pkg && chown -R ${WEB_UID}:${WEB_GID} /app/staticfiles /opt/ds-pkg && (command -v git >/dev/null 2>&1 && git config --system --add safe.directory '*' || true)" 2>/dev/null || true
 
 # 6. Sync Baukasten kits persistently into /opt/ds-pkg (only changed commits!)
-if [ "$NO_KITS" = "0" ]; then
+if [ "$NO_KITS" = "0" ] && [ "$ALREADY_SYNCED" = "0" ]; then
     echo "🧩 Synchronisiere Baukasten-Kits nach /opt/ds-pkg..."
     SYNC_FLAG=""
     [ "$FORCE_KITS" = "1" ] && SYNC_FLAG="--force"
-    docker compose $ENV_ARG exec web python -u manage.py ops_sync_kits $SYNC_FLAG
+    if ! docker compose $ENV_ARG exec web python -u manage.py ops_sync_kits $SYNC_FLAG; then
+        echo "❌ Kit-Sync fehlgeschlagen! Container-Status & letzte Logs:"
+        docker compose $ENV_ARG ps
+        docker compose $ENV_ARG logs --tail 30 web
+        exit 1
+    fi
 fi
 
 # 7. Database migrations (auto-detect multi-tenant migrate_all vs standard migrate)
