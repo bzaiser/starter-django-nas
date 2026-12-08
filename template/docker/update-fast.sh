@@ -13,16 +13,20 @@ cd "$ROOT_DIR"
 NO_KITS=0
 FORCE_DEPS=0
 FORCE_KITS=0
-for arg in "$@"; do
-    case "$arg" in
+ENV_FILE="${ENV_FILE:-.env}"
+while [ $# -gt 0 ]; do
+    case "$1" in
         --no-kits) NO_KITS=1 ;;
         --deps) FORCE_DEPS=1 ;;
         --force-kits) FORCE_KITS=1 ;;
+        --env-file) shift; [ -n "${1:-}" ] && ENV_FILE="$1" ;;
+        --env-file=*) ENV_FILE="${1#--env-file=}" ;;
     esac
+    shift
 done
 
 ENV_ARG=""
-[ -f ".env" ] && ENV_ARG="--env-file .env"
+[ -f "$ENV_FILE" ] && ENV_ARG="--env-file $ENV_FILE"
 
 echo "⚡ Starte FAST Update..."
 
