@@ -31,7 +31,7 @@ ENV_ARG=""
 echo "⚡ Starte FAST Update..."
 
 # 1. Git Pull (clean untracked .mo files that could block merge; safe.directory=* for root/appuser parity)
-GIT_SAFE="git -c safe.directory=*"
+GIT_SAFE="git -c safe.directory=* -c core.fileMode=false"
 OLD_HEAD=$($GIT_SAFE rev-parse HEAD 2>/dev/null || echo "")
 if [ -d "locale" ]; then
     find locale -name "*.mo" -type f -delete 2>/dev/null || true
@@ -50,8 +50,13 @@ fi
 echo "🔐 Berechtigungen & Datenverzeichnis..."
 chmod -R a+rX . 2>/dev/null || true
 [ -f "manage.py" ] && chmod +x manage.py 2>/dev/null || true
-mkdir -p "$ROOT_DIR/data" "$ROOT_DIR/data/backups"
-chmod -R 777 "$ROOT_DIR/data" 2>/dev/null || true
+mkdir -p "$ROOT_DIR/data" "$ROOT_DIR/data/backups" "$ROOT_DIR/staticfiles"
+chmod -R 777 "$ROOT_DIR/data" "$ROOT_DIR/staticfiles" 2>/dev/null || true
+CUSTOM_BACKUP_DIR=""
+[ -f "$ENV_FILE" ] && CUSTOM_BACKUP_DIR=$(grep -E '^BACKUP_DIR=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r' || echo "")
+if [ -n "$CUSTOM_BACKUP_DIR" ] && [ -d "$CUSTOM_BACKUP_DIR" ]; then
+    chmod -R 777 "$CUSTOM_BACKUP_DIR" 2>/dev/null || true
+fi
 
 # Helper: portable container status check (works on Synology & all Docker Compose versions)
 get_web_state() {
@@ -66,7 +71,7 @@ get_web_state() {
 
 # 2b. First-run image bootstrap on NAS: reuse existing Baukasten image in 0.1s (NEVER build in update-fast.sh!)
 IMG_NAME=""
-[ -f ".env" ] && IMG_NAME=$(grep -E '^IMAGE_NAME=' .env 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r' || echo "")
+[ -f "$ENV_FILE" ] && IMG_NAME=$(grep -E '^IMAGE_NAME=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r' || echo "")
 [ -z "$IMG_NAME" ] && IMG_NAME=$(grep -E '^\s*image:\s*' docker-compose.yml 2>/dev/null | head -n1 | awk '{print $2}' | tr -d '\r"' | sed -E 's/^\$\{[^:}]+:-([^}]+)\}$/\1/' || echo "")
 if [ -n "$IMG_NAME" ] && ! docker image inspect "$IMG_NAME" >/dev/null 2>&1; then
     REUSED=""
@@ -110,6 +115,8 @@ if [ "$NO_KITS" = "0" ]; then
     if [ "$STATE" != "running" ]; then
         NEED_BOOT=1
     elif ! docker compose $ENV_ARG exec web test -f /opt/ds-pkg/.kit_commits.json >/dev/null 2>&1; then
+        NEED_BOOT=1
+    elif [ -n "$OLD_HEAD" ] && $GIT_SAFE diff --name-only "$OLD_HEAD" HEAD 2>/dev/null | grep -q "^requirements\.txt$"; then
         NEED_BOOT=1
     fi
     if [ "$NEED_BOOT" = "1" ]; then
@@ -167,7 +174,11 @@ sys.exit(0 if sdata else 1)
 fi
 
 # 4. Start/update container & wait until running (not restarting) — --no-build guarantees zero image build!
-docker compose $ENV_ARG up -d --no-build
+if [ "$STATE" = "restarting" ]; then
+    docker compose $ENV_ARG up -d --no-build --force-recreate
+else
+    docker compose $ENV_ARG up -d --no-build
+fi
 for i in 1 2 3 4 5 6 7 8 9 10; do
     STATE=$(get_web_state)
     [ "$STATE" = "running" ] && break
@@ -224,9 +235,9 @@ echo "🔄 Starte Container neu..."
 docker compose $ENV_ARG restart web
 
 HOST_PORT=$(docker compose $ENV_ARG port web 8000 2>/dev/null | awk -F: '{print $NF}' | head -n1)
-[ -z "$HOST_PORT" ] && [ -f ".env" ] && HOST_PORT=$(grep -E '^WEB_PORT=' .env 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r')
+[ -z "$HOST_PORT" ] && [ -f "$ENV_FILE" ] && HOST_PORT=$(grep -E '^WEB_PORT=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r')
 C_NAME=""
-[ -f ".env" ] && C_NAME=$(grep -E '^CONTAINER_NAME=' .env 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r')
+[ -f "$ENV_FILE" ] && C_NAME=$(grep -E '^CONTAINER_NAME=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r')
 echo "-----------------------------------"
 echo "✔ Container ${C_NAME:-$(basename "$ROOT_DIR")}  Started on Port ${HOST_PORT:-8000}"
 echo "✅ FAST Update abgeschlossen!"

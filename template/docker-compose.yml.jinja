@@ -2,10 +2,12 @@ services:
   web:
     image: ${IMAGE_NAME:-{{ project_slug }}:latest}
     container_name: ${CONTAINER_NAME:-{{ project_slug }}}
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     command: sh /app/entrypoint.sh
     restart: unless-stopped
     env_file: .env
     environment:
+      - HOME=/tmp
       - PYTHONPATH=/opt/ds-pkg
       - DESIGN_STUDIO_TARGET=/opt/ds-pkg
     ports:
@@ -13,6 +15,7 @@ services:
     volumes:
       - .:/app
       - ./data:/app/data
+      - ${BACKUP_DIR:-./data/backups}:/backups
       - ds_pkg:/opt/ds-pkg
 
 volumes:
