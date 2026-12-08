@@ -26,19 +26,20 @@ ENV_ARG=""
 
 echo "⚡ Starte FAST Update..."
 
-# 1. Git Pull (clean untracked .mo files that could block merge)
-OLD_HEAD=$(git rev-parse HEAD 2>/dev/null || echo "")
+# 1. Git Pull (clean untracked .mo files that could block merge; safe.directory=* for root/appuser parity)
+GIT_SAFE="git -c safe.directory=*"
+OLD_HEAD=$($GIT_SAFE rev-parse HEAD 2>/dev/null || echo "")
 if [ -d "locale" ]; then
     find locale -name "*.mo" -type f -delete 2>/dev/null || true
 fi
-if [ -d ".git" ] && git rev-parse --verify HEAD >/dev/null 2>&1; then
+if [ -d ".git" ] && $GIT_SAFE rev-parse --verify HEAD >/dev/null 2>&1; then
     echo "⏬ Git pull..."
-    git pull --ff-only origin "$(git rev-parse --abbrev-ref HEAD)"
+    $GIT_SAFE pull --ff-only origin "$($GIT_SAFE rev-parse --abbrev-ref HEAD)"
 fi
 
 if [ -d ".git" ]; then
-    git describe --tags --always > VERSION 2>/dev/null || git rev-parse --short HEAD > VERSION 2>/dev/null || true
-    git log -1 --format="%cs" > VERSION_DATE 2>/dev/null || true
+    $GIT_SAFE describe --tags --always > VERSION 2>/dev/null || $GIT_SAFE rev-parse --short HEAD > VERSION 2>/dev/null || true
+    $GIT_SAFE log -1 --format="%cs" > VERSION_DATE 2>/dev/null || true
 fi
 
 # 2. Permissions & persistent directories
@@ -177,10 +178,15 @@ if [ "$STATE" != "running" ]; then
 fi
 
 # 5. External PyPI deps ONLY when requirements.txt changed (exclude Baukasten kit URLs so kits never duplicate into site-packages)
-if [ "$FORCE_DEPS" = "1" ] || { [ -n "$OLD_HEAD" ] && git diff --name-only "$OLD_HEAD" HEAD 2>/dev/null | grep -q "^requirements\.txt$"; }; then
+if [ "$FORCE_DEPS" = "1" ] || { [ -n "$OLD_HEAD" ] && $GIT_SAFE diff --name-only "$OLD_HEAD" HEAD 2>/dev/null | grep -q "^requirements\.txt$"; }; then
     echo "📦 Aktualisiere externe Python-Pakete (ohne Baukasten-Kits)..."
     docker compose $ENV_ARG exec -u 0 web sh -c 'grep -Ev "(django-design-studio|-django-kit)" requirements.txt > /tmp/req_ext.txt || true; [ -s /tmp/req_ext.txt ] && pip install -q --no-cache-dir --root-user-action=ignore -r /tmp/req_ext.txt || true'
 fi
+
+# 5b. Ensure /opt/ds-pkg & /app/staticfiles belong to container runtime UID BEFORE ops_sync_kits + allow git safe.directory=* in older reused images
+WEB_UID=$(docker compose $ENV_ARG exec web id -u 2>/dev/null | tr -d '\r\n' || echo "0")
+WEB_GID=$(docker compose $ENV_ARG exec web id -g 2>/dev/null | tr -d '\r\n' || echo "0")
+docker compose $ENV_ARG exec -u 0 web sh -c "mkdir -p /app/staticfiles /opt/ds-pkg && chown -R ${WEB_UID}:${WEB_GID} /app/staticfiles /opt/ds-pkg && (command -v git >/dev/null 2>&1 && git config --system --add safe.directory '*' || true)" 2>/dev/null || true
 
 # 6. Sync Baukasten kits persistently into /opt/ds-pkg (only changed commits!)
 if [ "$NO_KITS" = "0" ]; then
@@ -201,13 +207,7 @@ if grep -q "DatabaseCache" config/settings.py 2>/dev/null; then
     docker compose $ENV_ARG exec web python manage.py createcachetable 2>/dev/null || true
 fi
 
-# 8. Translations (if locale/ exists) & static files (fix ownership so WhiteNoise os.utime never hits EPERM)
-WEB_UID=$(docker compose $ENV_ARG exec web id -u 2>/dev/null | tr -d '
-' || echo "0")
-WEB_GID=$(docker compose $ENV_ARG exec web id -g 2>/dev/null | tr -d '
-' || echo "0")
-docker compose $ENV_ARG exec -u 0 web sh -c "mkdir -p /app/staticfiles /opt/ds-pkg && chown -R ${WEB_UID}:${WEB_GID} /app/staticfiles /opt/ds-pkg" 2>/dev/null || true
-
+# 8. Translations (if locale/ exists) & static files
 if [ -d "locale" ]; then
     echo "🌍 Kompiliere Uebersetzungen..."
     docker compose $ENV_ARG exec web python manage.py compilemessages 2>/dev/null || true
