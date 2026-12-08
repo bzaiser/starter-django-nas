@@ -178,12 +178,12 @@ sys.exit(0 if sdata else 1)
                     pip install --upgrade --no-deps --no-cache-dir --root-user-action=ignore --target /opt/ds-pkg "$url" >/dev/null
                 fi
             done
-            chmod -R a+rwX /opt/ds-pkg /app/staticfiles 2>/dev/null || true
+            chmod -R a+rwX /opt/ds-pkg /app/data /app/staticfiles 2>/dev/null || true
         '
         echo "🧩 Synchronisiere Baukasten-Kits vor Container-Start nach /opt/ds-pkg..."
         SYNC_FLAG=""
         [ "$FORCE_KITS" = "1" ] && SYNC_FLAG="--force"
-        if docker compose $ENV_ARG run --rm --no-deps -u 0 --entrypoint "" web sh -c "python -u manage.py ops_sync_kits $SYNC_FLAG && chmod -R a+rwX /opt/ds-pkg"; then
+        if docker compose $ENV_ARG run --rm --no-deps -u 0 --entrypoint "" web sh -c "python -u manage.py ops_sync_kits $SYNC_FLAG && chmod -R a+rwX /opt/ds-pkg /app/data /app/staticfiles"; then
             ALREADY_SYNCED=1
         else
             echo "❌ Vorab-Kit-Sync fehlgeschlagen (siehe Ausgabe oben)."
