@@ -4,7 +4,7 @@
 #   --no-kits     Ueberspringt Kit-Sync (nur App-Code + Migrationen + Restart)
 #   --deps        Erzwingt Installation externer PyPI-Pakete aus requirements.txt
 #   --force-kits  Installiert alle aktiven Baukasten-Kits neu nach /opt/ds-pkg
-set -e
+set -eE
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -27,6 +27,15 @@ done
 
 ENV_ARG=""
 [ -f "$ENV_FILE" ] && ENV_ARG="--env-file $ENV_FILE"
+
+on_error() {
+    local rc=$?
+    echo "❌ FAST Update fehlgeschlagen (Exit $rc in Zeile $1). Diagnose:"
+    docker compose $ENV_ARG ps 2>/dev/null || true
+    docker compose $ENV_ARG logs --tail 30 web 2>/dev/null || true
+    exit $rc
+}
+trap 'on_error $LINENO' ERR
 
 echo "⚡ Starte FAST Update..."
 
@@ -184,15 +193,23 @@ sys.exit(0 if sdata else 1)
 fi
 
 # 4. Start/update container & wait until running (not restarting) — --no-build guarantees zero image build!
+PREV_STATE="$STATE"
 if [ "$STATE" = "restarting" ]; then
     docker compose $ENV_ARG up -d --no-build --force-recreate
 else
     docker compose $ENV_ARG up -d --no-build
 fi
 sleep 2
-for i in 1 2 3 4 5 6 7 8 9 10; do
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     STATE=$(get_web_state)
-    [ "$STATE" = "running" ] && break
+    if [ "$STATE" = "running" ]; then
+        if [ "$PREV_STATE" = "running" ]; then
+            break
+        fi
+        if docker compose $ENV_ARG exec web python -c "import socket; s=socket.create_connection(('127.0.0.1', 8000), 1); s.close()" >/dev/null 2>&1; then
+            break
+        fi
+    fi
     sleep 2
 done
 STATE=$(get_web_state)
@@ -230,21 +247,21 @@ fi
 # 7. Database migrations (auto-detect multi-tenant migrate_all vs standard migrate)
 echo "⚙️ Datenbank-Migrationen..."
 if [ -f "core/management/commands/migrate_all.py" ]; then
-    docker compose $ENV_ARG exec web python manage.py migrate_all
+    docker compose $ENV_ARG exec web python -u manage.py migrate_all
 else
-    docker compose $ENV_ARG exec web python manage.py migrate --noinput
+    docker compose $ENV_ARG exec web python -u manage.py migrate --noinput
 fi
 if grep -q "DatabaseCache" config/settings.py 2>/dev/null; then
-    docker compose $ENV_ARG exec web python manage.py createcachetable 2>/dev/null || true
+    docker compose $ENV_ARG exec web python -u manage.py createcachetable 2>/dev/null || true
 fi
 
 # 8. Translations (if locale/ exists) & static files
 if [ -d "locale" ]; then
     echo "🌍 Kompiliere Uebersetzungen..."
-    docker compose $ENV_ARG exec web python manage.py compilemessages 2>/dev/null || true
+    docker compose $ENV_ARG exec web python -u manage.py compilemessages 2>/dev/null || true
 fi
 echo "🎨 Sammle statische Dateien..."
-docker compose $ENV_ARG exec web python manage.py collectstatic --noinput
+docker compose $ENV_ARG exec web python -u manage.py collectstatic --noinput
 
 # 9. Restart web container
 echo "🔄 Starte Container neu..."
