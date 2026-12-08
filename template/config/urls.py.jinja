@@ -20,6 +20,9 @@ try:
 {% endif %}{% if include_notify %}    urlpatterns += optional_kit_path("notify_kit", "notifications/", "notify_kit.urls")
 {% endif %}{% if include_cal %}    urlpatterns += optional_kit_path("cal_kit", "calendar/", "cal_kit.urls")
 {% endif %}{% if include_list %}    urlpatterns += optional_kit_path("list_kit", "lists/", "list_kit.urls")
+{% endif %}{% if include_commerce %}    urlpatterns += optional_kit_path("commerce_kit", "commerce/", "commerce_kit.urls")
+{% endif %}{% if include_community %}    urlpatterns += optional_kit_path("community_kit", "community/", "community_kit.urls")
+{% endif %}{% if include_finance %}    urlpatterns += optional_kit_path("finance_kit", "finance/", "finance_kit.urls")
 {% endif %}{% if include_seed %}    urlpatterns += optional_kit_path("seed_kit", "seed/", "seed_kit.urls")
 {% endif %}    urlpatterns += get_runtime_urlpatterns(settings.BASE_DIR, urlpatterns)
 {% if include_site %}    urlpatterns += optional_kit_path("site_kit", "", "site_kit.urls")
@@ -30,6 +33,9 @@ try:
 {% endif %}{% if include_notify %}        path("notifications/", include("notify_kit.urls")),
 {% endif %}{% if include_cal %}        path("calendar/", include("cal_kit.urls")),
 {% endif %}{% if include_list %}        path("lists/", include("list_kit.urls")),
+{% endif %}{% if include_commerce %}        path("commerce/", include("commerce_kit.urls")),
+{% endif %}{% if include_community %}        path("community/", include("community_kit.urls")),
+{% endif %}{% if include_finance %}        path("finance/", include("finance_kit.urls")),
 {% endif %}{% if include_seed %}        path("seed/", include("seed_kit.urls")),
 {% endif %}{% if include_site %}        path("", include("site_kit.urls")),
 {% endif %}    ]

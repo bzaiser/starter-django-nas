@@ -22,6 +22,9 @@ KITS = [
     ("include_cal", "cal-django-kit (Kalender-UI, .ics-Feed, CalDAV)", False),
     ("include_list", "list-django-kit (Dynamische Listen, Vorlagen-Builder, News, FAQ, Formular)", False),
     ("include_site", "site-django-kit (Öffentliche Webseite / CMS mit festen Blöcken)", False),
+    ("include_commerce", "commerce-django-kit (Produkte, Lager, Produktion & Shop)", False),
+    ("include_community", "community-django-kit (Community, Feed & Profile)", False),
+    ("include_finance", "finance-django-kit (Finanzen, Buchhaltung & Rechnungen)", False),
     ("include_grid", "grid-django-kit (Tabellen, Suche, CSV/JSON-Export)", True),
     ("include_seed", "seed-django-kit (Demo-Seeding Framework)", True),
     ("include_ops", "ops-django-kit (Healthcheck /healthz, Audit-Log, Backup, In-App Updates)", True),
@@ -129,9 +132,9 @@ def init_commit_and_push_git(dest: Path, cfg: dict) -> list[str]:
         subprocess.run([git_bin, "init", "-b", "main"], cwd=dest, check=True, capture_output=True, text=True)
         subprocess.run([git_bin, "config", "core.autocrlf", "false"], cwd=dest, check=False, capture_output=True)
         subprocess.run([git_bin, "add", "-A"], cwd=dest, check=True, capture_output=True, text=True)
-        sh_files = ["entrypoint.sh"] + [
+        sh_files = ["entrypoint.sh", "manage.py"] + [
             f"docker/{p.name}" for p in (dest / "docker").glob("*.sh")
-        ] if (dest / "docker").exists() else ["entrypoint.sh"]
+        ] if (dest / "docker").exists() else ["entrypoint.sh", "manage.py"]
         subprocess.run(
             [git_bin, "update-index", "--chmod=+x", *sh_files],
             cwd=dest,
@@ -249,14 +252,22 @@ def generate_app(cfg: dict) -> Path:
         f"CSRF_TRUSTED_ORIGINS={cfg['csrf_origins']}\n"
         f"DESIGN_STUDIO_APP_NAME={cfg['app_name']}\n"
         f"OPS_GITHUB_REPO={github_repo}\n"
+        f"WEB_PORT={port_str}\n"
+        f"CONTAINER_NAME={cfg['project_slug']}\n"
+        f"IMAGE_NAME={cfg['project_slug']}:latest\n"
+        f"COMPOSE_PROJECT_NAME={cfg['project_slug']}\n"
+        f'START_COMMAND="gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --threads 4"\n'
     )
     _write_lf(dest / ".env", env_content)
 
-    # Adjust port in docker-compose.yml if non-default
+    # Adjust port default in docker-compose.yml if non-default
     if port_str != "8000":
         dc = dest / "docker-compose.yml"
         if dc.exists():
-            _write_lf(dc, dc.read_text(encoding="utf-8").replace('"8000:8000"', f'"{port_str}:8000"'))
+            dc_text = dc.read_text(encoding="utf-8")
+            dc_text = dc_text.replace('"${WEB_PORT:-8000}:8000"', f'"${{WEB_PORT:-{port_str}}}:8000"')
+            dc_text = dc_text.replace('"8000:8000"', f'"{port_str}:8000"')
+            _write_lf(dc, dc_text)
 
     if cfg.get("init_git", True):
         cfg["_git_notes"] = init_commit_and_push_git(dest, cfg)
@@ -319,7 +330,7 @@ def run_gui_wizard() -> dict | None:
     result = {}
     root = tk.Tk()
     root.title("Django NAS App-Baukasten")
-    root.geometry("620x640")
+    root.geometry("620x720")
     root.resizable(False, False)
 
     frm = ttk.Frame(root, padding=16)

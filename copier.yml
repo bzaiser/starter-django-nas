@@ -40,6 +40,21 @@ include_site:
   help: site-django-kit (Öffentliche Webseite / CMS mit festen Inhaltsblöcken) einbinden?
   default: false
 
+include_commerce:
+  type: bool
+  help: commerce-django-kit (Produkte, Lager, Produktion & Shop) einbinden?
+  default: false
+
+include_community:
+  type: bool
+  help: community-django-kit (Community, Feed & Profile) einbinden?
+  default: false
+
+include_finance:
+  type: bool
+  help: finance-django-kit (Finanzen, Buchhaltung & Rechnungen) einbinden?
+  default: false
+
 include_grid:
   type: bool
   help: grid-django-kit (Tabellen, Suche & CSV/JSON-Export) einbinden?
