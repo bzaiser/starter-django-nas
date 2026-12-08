@@ -208,7 +208,7 @@ if [ "$NO_KITS" = "0" ]; then
     echo "🧩 Synchronisiere Baukasten-Kits nach /opt/ds-pkg..."
     SYNC_FLAG=""
     [ "$FORCE_KITS" = "1" ] && SYNC_FLAG="--force"
-    docker compose $ENV_ARG exec web python manage.py ops_sync_kits $SYNC_FLAG
+    docker compose $ENV_ARG exec web python -u manage.py ops_sync_kits $SYNC_FLAG
 fi
 
 # 7. Database migrations (auto-detect multi-tenant migrate_all vs standard migrate)
