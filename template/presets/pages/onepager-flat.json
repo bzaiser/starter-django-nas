@@ -1,0 +1,76 @@
+{
+  "schema": "site_kit.page_template.v1",
+  "name": "Flat Onepager",
+  "slug": "onepager-flat",
+  "category": "onepager",
+  "description": "Klare, moderne Einseiter-Struktur mit Hero, Vorstellung, Kennzahlen, Terminen und Kontaktformular.",
+  "layout": {
+    "container_width": "wide",
+    "page_margin": "compact",
+    "block_header_style": "clean",
+    "home_nav_mode": "icon_text",
+    "home_nav_label": "Start"
+  },
+  "blocks": [
+    {
+      "block_type": "hero",
+      "col_span": 12,
+      "title": "Willkommen",
+      "subtitle": "Klar strukturiert, modern und direkt startklar.",
+      "body": "Stellen Sie hier Ihr Angebot, Ihren Verein oder Ihr Projekt in wenigen Sätzen vor.",
+      "cta_label": "Mehr erfahren",
+      "cta_url": "#ueber-uns",
+      "config_json": {},
+      "position": 10,
+      "is_visible": true
+    },
+    {
+      "block_type": "text_image",
+      "col_span": 12,
+      "title": "Über uns",
+      "subtitle": "",
+      "body": "Beschreiben Sie hier Ihre Leistungen, Schwerpunkte oder Geschichte. Über den visuellen Editor können Sie jederzeit Bilder und weitere Abschnitte ergänzen.",
+      "cta_label": "",
+      "cta_url": "",
+      "config_json": {},
+      "position": 20,
+      "is_visible": true
+    },
+    {
+      "block_type": "stats_bar",
+      "col_span": 12,
+      "title": "Auf einen Blick",
+      "subtitle": "",
+      "body": "",
+      "cta_label": "",
+      "cta_url": "",
+      "config_json": {},
+      "position": 30,
+      "is_visible": true
+    },
+    {
+      "block_type": "upcoming_events",
+      "col_span": 6,
+      "title": "Nächste Termine",
+      "subtitle": "",
+      "body": "",
+      "cta_label": "Alle Termine",
+      "cta_url": "/termine/",
+      "config_json": {},
+      "position": 40,
+      "is_visible": true
+    },
+    {
+      "block_type": "news_feed",
+      "col_span": 6,
+      "title": "Aktuelles",
+      "subtitle": "",
+      "body": "",
+      "cta_label": "Alle News",
+      "cta_url": "/news/",
+      "config_json": {},
+      "position": 50,
+      "is_visible": true
+    }
+  ]
+}

@@ -203,6 +203,24 @@ def render_template_text(text: str, ctx: dict) -> str:
     return VAR_RE.sub(lambda m: str(ctx.get(m.group(1), "")), text)
 
 
+def _discover_starter_theme_presets() -> list[tuple[str, str]]:
+    """Return list of (preset_key, label) from template/presets/themes/*.json."""
+    themes_dir = TEMPLATE_DIR / "presets" / "themes"
+    found: list[tuple[str, str]] = [("", "Standard (im Setup-Wizard wählbar)")]
+    if themes_dir.is_dir():
+        import json
+        for fp in sorted(themes_dir.glob("*.json")):
+            try:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    slug = str(data.get("slug") or fp.stem).strip()
+                    name = str(data.get("name") or data.get("label") or slug).strip()
+                    found.append((f"file:{slug}", f"★ {name} (Starter)"))
+            except Exception:
+                continue
+    return found
+
+
 def _write_lf(path: Path, text: str):
     path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
 
@@ -251,6 +269,7 @@ def generate_app(cfg: dict) -> Path:
         f"DJANGO_ALLOWED_HOSTS={cfg['allowed_hosts']}\n"
         f"CSRF_TRUSTED_ORIGINS={cfg['csrf_origins']}\n"
         f"DESIGN_STUDIO_APP_NAME={cfg['app_name']}\n"
+        f"DEFAULT_THEME_PRESET={cfg.get('theme_preset', '')}\n"
         f"OPS_GITHUB_REPO={github_repo}\n"
         f"WEB_PORT={port_str}\n"
         f"CONTAINER_NAME={cfg['project_slug']}\n"
@@ -298,6 +317,15 @@ def run_cli_wizard() -> dict:
     push_ans = input("GitHub-Repo automatisch anlegen, committen & pushen? (J/n) [J]: ").strip().lower()
     push_github = True if not push_ans else push_ans in ("j", "y", "ja", "yes")
     debug = input("DJANGO_DEBUG? (j/N) [N]: ").strip().lower() in ("j", "y", "ja", "yes")
+    starter_presets = _discover_starter_theme_presets()
+    theme_preset = ""
+    if len(starter_presets) > 1:
+        print("\n1-Klick-Design-Vorlage (optional):")
+        for idx, (_pk, plabel) in enumerate(starter_presets):
+            print(f"  [{idx}] {plabel}")
+        raw_p = input("Auswahl [0]: ").strip()
+        if raw_p.isdigit() and 0 <= int(raw_p) < len(starter_presets):
+            theme_preset = starter_presets[int(raw_p)][0]
 
     cfg = {
         "app_name": app_name,
@@ -310,6 +338,7 @@ def run_cli_wizard() -> dict:
         "push_github": push_github,
         "github_private": False,
         "debug": debug,
+        "theme_preset": theme_preset,
         "secret_key": secrets.token_urlsafe(48),
         "init_git": True,
     }
@@ -330,7 +359,7 @@ def run_gui_wizard() -> dict | None:
     result = {}
     root = tk.Tk()
     root.title("Django NAS App-Baukasten")
-    root.geometry("620x720")
+    root.geometry("620x760")
     root.resizable(False, False)
 
     frm = ttk.Frame(root, padding=16)
@@ -403,11 +432,19 @@ def run_gui_wizard() -> dict | None:
     add_row(5, "CSRF_TRUSTED_ORIGINS:", csrf_var)
     add_row(6, "GitHub-Repo:", repo_var)
 
-    ttk.Separator(frm).grid(row=7, column=0, columnspan=3, sticky="ew", pady=10)
-    ttk.Label(frm, text="Module zum Anhaken:", font=("Segoe UI", 10, "bold")).grid(row=8, column=0, columnspan=3, sticky="w")
+    starter_presets = _discover_starter_theme_presets()
+    preset_labels = [lbl for _, lbl in starter_presets]
+    preset_map = {lbl: key for key, lbl in starter_presets}
+    preset_var = tk.StringVar(value=preset_labels[0])
+    ttk.Label(frm, text="1-Klick-Design:").grid(row=7, column=0, sticky="w", pady=3)
+    preset_cb = ttk.Combobox(frm, textvariable=preset_var, values=preset_labels, state="readonly", width=39)
+    preset_cb.grid(row=7, column=1, sticky="ew", pady=3, padx=(8, 0))
+
+    ttk.Separator(frm).grid(row=8, column=0, columnspan=3, sticky="ew", pady=10)
+    ttk.Label(frm, text="Module zum Anhaken:", font=("Segoe UI", 10, "bold")).grid(row=9, column=0, columnspan=3, sticky="w")
 
     kit_vars = {}
-    r = 9
+    r = 10
     for key, label, default in KITS:
         v = tk.BooleanVar(value=default)
         kit_vars[key] = v
@@ -438,6 +475,7 @@ def run_gui_wizard() -> dict | None:
             "init_git": git_var.get(),
             "push_github": push_var.get(),
             "github_private": priv_var.get(),
+            "theme_preset": preset_map.get(preset_var.get(), ""),
             "secret_key": secrets.token_urlsafe(48),
         })
         for k, v in kit_vars.items():
