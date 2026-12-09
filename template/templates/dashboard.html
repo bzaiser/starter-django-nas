@@ -54,7 +54,7 @@
 
 {% block dashboard_tables %}
     {% if has_cal %}
-    <div class="col-12 col-lg-7" data-ds-widget-id="upcoming_events" data-ds-widget-title="Nächste Termine">
+    <div class="col-12 col-lg-6" data-ds-widget-id="upcoming_events" data-ds-widget-title="Nächste Termine">
         <div class="card shadow-sm h-100">
             <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
                 <span class="fw-bold"><i class="bi bi-calendar3 text-primary me-2"></i>Nächste Termine</span>
@@ -87,9 +87,9 @@
     </div>
     {% endif %}
 
-    <div class="col-12 {% if has_cal %}col-lg-5{% endif %} d-flex flex-column gap-3" data-ds-widget-id="inbox_and_quicklinks" data-ds-widget-title="Eingänge & Schnellzugriffe">
-        {% if has_list %}
-        <div class="card shadow-sm">
+    {% if has_list %}
+    <div class="col-12 col-lg-6" data-ds-widget-id="recent_inbox" data-ds-widget-title="Aktuelle Formular-Eingänge">
+        <div class="card shadow-sm h-100">
             <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
                 <span class="fw-bold"><i class="bi bi-inbox text-primary me-2"></i>Aktuelle Formular-Eingänge</span>
                 <a href="{% url 'list_kit:collection_list' %}" class="btn btn-sm btn-outline-secondary rounded-pill">Listen</a>
@@ -112,9 +112,11 @@
                 {% endif %}
             </div>
         </div>
-        {% endif %}
+    </div>
+    {% endif %}
 
-        <div class="card shadow-sm">
+    <div class="col-12 col-lg-6" data-ds-widget-id="quick_links" data-ds-widget-title="Schnellzugriffe">
+        <div class="card shadow-sm h-100">
             <div class="card-header bg-transparent fw-bold">
                 <i class="bi bi-lightning-charge text-primary me-2"></i>Schnellzugriffe
             </div>
