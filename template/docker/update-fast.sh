@@ -39,7 +39,15 @@ trap 'on_error $LINENO' ERR
 
 echo "⚡ Starte FAST Update..."
 
-# 1. Git Pull (clean untracked .mo files that could block merge; safe.directory=* for root/appuser parity)
+# 1. Self-heal .git ownership for host user if needed, then Git Pull
+if [ -d ".git" ] && { [ ! -w ".git" ] || { [ -e ".git/FETCH_HEAD" ] && [ ! -w ".git/FETCH_HEAD" ]; }; }; then
+    HOST_UID=$(id -u)
+    HOST_GID=$(id -g)
+    echo "🔧 Repariere .git-Rechte für Host-Benutzer (${HOST_UID}:${HOST_GID})..."
+    docker compose $ENV_ARG exec -u 0 web chown -R "${HOST_UID}:${HOST_GID}" /app/.git 2>/dev/null \
+        || docker compose $ENV_ARG run --rm --no-deps -u 0 --entrypoint "" web chown -R "${HOST_UID}:${HOST_GID}" /app/.git 2>/dev/null \
+        || true
+fi
 GIT_SAFE="git -c safe.directory=* -c core.fileMode=false"
 OLD_HEAD=$($GIT_SAFE rev-parse HEAD 2>/dev/null || echo "")
 if [ -d "locale" ]; then
@@ -132,10 +140,13 @@ if [ "$NO_KITS" = "0" ]; then
     if [ "$NEED_BOOT" = "1" ]; then
         echo "  → Initial-Bootstrap der Baukasten-Kits nach /opt/ds-pkg..."
         # Fast-path: merge pre-installed kits + .kit_commits.json from existing *_ds_pkg volumes on the NAS
-        TARGET_VOL=$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E "^$(basename "$ROOT_DIR")_ds_pkg$" | head -n1 || true)
+        PROJ_NAME=""
+        [ -f "$ENV_FILE" ] && PROJ_NAME=$(grep -E '^COMPOSE_PROJECT_NAME=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d ' "\r' || echo "")
+        [ -z "$PROJ_NAME" ] && PROJ_NAME=$(basename "$ROOT_DIR")
+        TARGET_VOL=$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E "^${PROJ_NAME}_ds_pkg$" | head -n1 || true)
         if [ -z "$TARGET_VOL" ]; then
             docker compose $ENV_ARG up --no-start --no-build 2>/dev/null || true
-            TARGET_VOL=$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E "^$(basename "$ROOT_DIR")_ds_pkg$" | head -n1 || true)
+            TARGET_VOL=$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E "^${PROJ_NAME}_ds_pkg$" | head -n1 || true)
         fi
         if [ -n "$TARGET_VOL" ] && [ -n "$IMG_NAME" ]; then
             for DONOR_VOL in $(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E '_ds_pkg$' | grep -v "^${TARGET_VOL}$" || true); do
@@ -226,10 +237,10 @@ if [ "$FORCE_DEPS" = "1" ] || { [ -n "$OLD_HEAD" ] && $GIT_SAFE diff --name-only
     docker compose $ENV_ARG exec -u 0 web sh -c 'grep -Ev "(django-design-studio|-django-kit)" requirements.txt > /tmp/req_ext.txt || true; [ -s /tmp/req_ext.txt ] && pip install -q --no-cache-dir --root-user-action=ignore -r /tmp/req_ext.txt || true'
 fi
 
-# 5b. Ensure /app/data, /opt/ds-pkg, /app/staticfiles, /backups & /app/.git belong to container runtime UID BEFORE ops_sync_kits + allow git safe.directory=* in older reused images
+# 5b. Ensure /app/data, /opt/ds-pkg, /app/staticfiles & /backups belong to container runtime UID + keep .git shared-writable (never steal host .git ownership!)
 WEB_UID=$(docker compose $ENV_ARG exec web id -u 2>/dev/null | tr -d '\r\n' || echo "0")
 WEB_GID=$(docker compose $ENV_ARG exec web id -g 2>/dev/null | tr -d '\r\n' || echo "0")
-docker compose $ENV_ARG exec -u 0 web sh -c "mkdir -p /app/data /app/data/backups /app/staticfiles /opt/ds-pkg && chown -R ${WEB_UID}:${WEB_GID} /app/data /app/staticfiles /opt/ds-pkg && ([ -d /backups ] && chown -R ${WEB_UID}:${WEB_GID} /backups || true) && ([ \"$WEB_UID\" != \"0\" ] && [ -d /app/.git ] && chown -R ${WEB_UID}:${WEB_GID} /app/.git || true) && (command -v git >/dev/null 2>&1 && git config --system --add safe.directory '*' || true)" 2>/dev/null || true
+docker compose $ENV_ARG exec -u 0 web sh -c "mkdir -p /app/data /app/data/backups /app/staticfiles /opt/ds-pkg && chown -R ${WEB_UID}:${WEB_GID} /app/data /app/staticfiles /opt/ds-pkg && ([ -d /backups ] && chown -R ${WEB_UID}:${WEB_GID} /backups || true) && ([ -d /app/.git ] && chmod -R a+rwX /app/.git && (command -v git >/dev/null 2>&1 && git -C /app config core.sharedRepository all || true) || true) && (command -v git >/dev/null 2>&1 && git config --system --add safe.directory '*' || true)" 2>/dev/null || true
 
 # 6. Sync Baukasten kits persistently into /opt/ds-pkg (only changed commits!)
 if [ "$NO_KITS" = "0" ] && [ "$ALREADY_SYNCED" = "0" ]; then
