@@ -43,7 +43,7 @@ class CreateAppTests(unittest.TestCase):
             self.assertIn("CONTAINER_NAME=demo_nas", env_text)
 
             dc_text = (dest / "docker-compose.yml").read_text(encoding="utf-8")
-            self.assertIn('"${WEB_PORT:-8090}:8000"', dc_text)
+            self.assertIn('"${BIND_HOST:-127.0.0.1}:${WEB_PORT:-8000}:8000"', dc_text)
             self.assertIn("container_name: ${CONTAINER_NAME:-demo_nas}", dc_text)
             self.assertIn('user: "${APP_UID:-1000}:${APP_GID:-1000}"', dc_text)
             self.assertIn("HOME=/tmp", dc_text)
