@@ -6,7 +6,7 @@ from django.views.static import serve
 from apps.core.views import dashboard_view
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path(getattr(settings, "ADMIN_URL", "admin/"), admin.site.urls),
     path("design-studio/", include("design_studio.urls")),
 {% if include_ops %}    path("ops/", include("ops_kit.urls")),
 {% endif %}    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
